@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>SmokeVerse — Create Smoke. Share Art. Rule the Atmosphere.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --black:#000000;
+  --panel:rgba(18,18,20,0.55);
+  --panel-solid:#0c0c0e;
+  --line:rgba(255,255,255,0.10);
+  --line-strong:rgba(255,255,255,0.22);
+  --white:#ffffff;
+  --silver:#9a9a9a;
+  --dim:#6a6a6e;
+  --ember:#ff6b2c;
+  --ember-soft:rgba(255,107,44,0.55);
+  --cyber:#5bc8ff;
+  --r:16px;
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--black);
+  color:var(--white);
+  font-family:'Space Grotesk',system-ui,sans-serif;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+  cursor:none;
+}
+@media (hover:none){ body{cursor:auto} }
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:none}
+@media (hover:none){ button{cursor:pointer} }
+::selection{background:var(--ember);color:#000}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:#070707}
+::-webkit-scrollbar-thumb{background:#232326;border-radius:20px}
+::-webkit-scrollbar-thumb:hover{background:#3a3a3f}
+
+/* ---------- global smoke canvas (ambient, behind everything) ---------- */
+#ambient{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.9}
+.vignette{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 30%,transparent 35%,rgba(0,0,0,.55) 100%);}
+.grain{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.04;mix-blend-mode:screen;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+/* ---------- custom cursor + trail ---------- */
+#cursorTrail{position:fixed;inset:0;z-index:60;pointer-events:none}
+.cursor-dot{position:fixed;z-index:61;width:7px;height:7px;border-radius:50%;
+  background:var(--white);pointer-events:none;transform:translate(-50%,-50%);
+  mix-blend-mode:difference;transition:width .2s,height .2s}
+.cursor-ring{position:fixed;z-index:61;width:34px;height:34px;border-radius:50%;
+  border:1px solid var(--line-strong);pointer-events:none;transform:translate(-50%,-50%);
+  transition:width .25s var(--ease),height .25s var(--ease),border-color .25s}
+
+/* ---------- layout shell ---------- */
+.app{position:relative;z-index:10}
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;
+  justify-content:space-between;padding:18px 28px;
+  background:linear-gradient(180deg,rgba(0,0,0,.7),transparent);
+  backdrop-filter:blur(2px)}
+.brand{display:flex;align-items:center;gap:11px;letter-spacing:.02em}
+.brand .mark{width:26px;height:26px;position:relative}
+.brand .mark::before,.brand .mark::after{content:"";position:absolute;border-radius:50%}
+.brand .mark::before{inset:0;border:1.5px solid var(--white)}
+.brand .mark::after{width:7px;height:7px;left:9.5px;top:9.5px;background:var(--ember);
+  box-shadow:0 0 12px 2px var(--ember-soft);animation:pulse 2.6s var(--ease) infinite}
+@keyframes pulse{50%{opacity:.4;transform:scale(.8)}}
+.brand b{font-family:'Bebas Neue';font-size:24px;font-weight:400;letter-spacing:.06em}
+.brand b span{color:var(--silver)}
+.navlinks{display:flex;gap:6px;align-items:center}
+.navlinks a{font-size:13px;color:var(--silver);padding:8px 13px;border-radius:9px;
+  letter-spacing:.01em;transition:color .2s,background .2s;position:relative}
+.navlinks a:hover{color:var(--white);background:rgba(255,255,255,.05)}
+.navlinks a.active{color:var(--white)}
+.navlinks a.active::after{content:"";position:absolute;left:13px;right:13px;bottom:3px;height:1px;
+  background:var(--ember);box-shadow:0 0 8px var(--ember-soft)}
+.nav-right{display:flex;align-items:center;gap:14px}
+.userchip{display:flex;align-items:center;gap:9px;padding:6px 8px 6px 6px;border:1px solid var(--line);
+  border-radius:30px;font-size:12.5px;color:var(--silver);transition:border-color .2s}
+.userchip:hover{border-color:var(--line-strong)}
+.userchip .av{width:26px;height:26px;border-radius:50%;font-size:13px;display:grid;place-items:center;
+  font-weight:600;color:#000}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:11px;
+  font-size:13.5px;font-weight:500;letter-spacing:.01em;transition:transform .25s var(--ease),
+  background .25s,box-shadow .35s,border-color .25s;border:1px solid transparent;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--white);color:#000}
+.btn-primary:hover{box-shadow:0 0 0 1px #fff,0 10px 40px -8px rgba(255,255,255,.45)}
+.btn-ghost{border-color:var(--line-strong);color:var(--white)}
+.btn-ghost:hover{background:rgba(255,255,255,.06);border-color:#fff}
+.btn-ember{background:linear-gradient(120deg,var(--ember),#ff9558);color:#150700;font-weight:600}
+.btn-ember:hover{box-shadow:0 12px 44px -10px var(--ember-soft)}
+.btn-sm{padding:8px 14px;font-size:12.5px;border-radius:9px}
+
+/* nav burger */
+.burger{display:none;width:40px;height:40px;border:1px solid var(--line);border-radius:10px;
+  align-items:center;justify-content:center;flex-direction:column;gap:4px}
+.burger span{width:16px;height:1.5px;background:#fff;transition:.3s}
+
+/* ---------- pages ---------- */
+.page{display:none;min-height:100vh;padding-top:74px}
+.page.show{display:block;animation:pageIn .6s var(--ease)}
+@keyframes pageIn{from{opacity:0;transform:translateY(14px)}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+.eyebrow{font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:var(--dim);
+  display:flex;align-items:center;gap:10px}
+.eyebrow::before{content:"";width:26px;height:1px;background:var(--line-strong)}
+
+/* ================= HERO ================= */
+#hero-smoke{position:fixed;inset:0;z-index:5;pointer-events:none}
+.hero{position:relative;min-height:100vh;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;padding:0 24px;z-index:12}
+.hero .kicker{font-size:12px;letter-spacing:.4em;text-transform:uppercase;color:var(--silver);
+  margin-bottom:26px;opacity:0;animation:rise .9s .15s var(--ease) forwards}
+.hero h1{font-family:'Bebas Neue';font-weight:400;line-height:.92;letter-spacing:.012em;
+  font-size:clamp(54px,11vw,148px);max-width:13ch;text-wrap:balance}
+.hero h1 .l{display:inline-block;opacity:0;transform:translateY(40px);
+  animation:rise .85s var(--ease) forwards}
+.hero h1 .em{color:transparent;-webkit-text-stroke:1.3px rgba(255,255,255,.85);
+  position:relative}
+.hero h1 .em b{font-weight:400;color:var(--ember);-webkit-text-stroke:0;
+  text-shadow:0 0 36px var(--ember-soft)}
+.hero p.sub{margin:30px auto 0;max-width:46ch;color:var(--silver);font-size:clamp(14px,1.5vw,17px);
+  line-height:1.6;font-family:'Inter';font-weight:300;opacity:0;
+  animation:rise .9s .85s var(--ease) forwards}
+.hero .cta{display:flex;gap:14px;margin-top:42px;flex-wrap:wrap;justify-content:center;
+  opacity:0;animation:rise .9s 1.05s var(--ease) forwards}
+@keyframes rise{to{opacity:1;transform:none}}
+.scrollcue{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);
+  font-size:10px;letter-spacing:.3em;color:var(--dim);text-transform:uppercase;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  opacity:0;animation:rise 1s 1.6s var(--ease) forwards}
+.scrollcue .line{width:1px;height:40px;background:linear-gradient(var(--silver),transparent);
+  animation:dropline 2s var(--ease) infinite}
+@keyframes dropline{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}
+  51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+.metrics{display:flex;gap:46px;margin-top:54px;opacity:0;animation:rise 1s 1.35s var(--ease) forwards;flex-wrap:wrap;justify-content:center}
+.metric .n{font-family:'Bebas Neue';font-size:34px;letter-spacing:.03em;line-height:1}
+.metric .n i{color:var(--ember);font-style:normal}
+.metric .k{font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);margin-top:5px}
+
+/* feature strip on landing */
+.strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  margin-top:0;padding:80px 0;position:relative;z-index:12;background:rgba(0,0,0,.4)}
+.section-head{display:flex;justify-content:space-between;align-items:flex-end;
+  gap:24px;margin-bottom:48px;flex-wrap:wrap}
+.section-head h2{font-family:'Bebas Neue';font-weight:400;font-size:clamp(34px,5vw,60px);
+  letter-spacing:.02em;line-height:.95}
+.section-head p{color:var(--silver);font-family:'Inter';font-weight:300;max-width:38ch;font-size:14.5px;line-height:1.6}
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.fcard{position:relative;border:1px solid var(--line);border-radius:var(--r);padding:28px 26px 30px;
+  background:linear-gradient(180deg,rgba(255,255,255,.025),transparent);overflow:hidden;
+  transition:border-color .35s,transform .35s var(--ease);min-height:210px;
+  display:flex;flex-direction:column;justify-content:space-between}
+.fcard:hover{border-color:var(--line-strong);transform:translateY(-4px)}
+.fcard .glow{position:absolute;width:240px;height:240px;border-radius:50%;filter:blur(60px);
+  opacity:0;transition:opacity .4s;top:-60px;right:-60px;background:var(--ember-soft)}
+.fcard:hover .glow{opacity:.4}
+.fcard .ix{font-family:'Bebas Neue';font-size:14px;color:var(--dim);letter-spacing:.18em}
+.fcard h3{font-size:20px;font-weight:600;letter-spacing:.01em;margin-top:auto}
+.fcard p{color:var(--silver);font-size:13px;line-height:1.55;font-family:'Inter';font-weight:300;margin-top:10px}
+.fcard .ic{font-size:22px}
+
+/* ================= STUDIO ================= */
+.studio{display:grid;grid-template-columns:300px 1fr 300px;gap:18px;padding:34px 0 70px}
+.panel{background:var(--panel);backdrop-filter:blur(20px);border:1px solid var(--line);
+  border-radius:var(--r);padding:22px}
+.panel h4{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);
+  margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.panel h4::after{content:"";flex:1;height:1px;background:var(--line)}
+.devices{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.device{border:1px solid var(--line);border-radius:11px;padding:13px 10px;text-align:center;
+  transition:border-color .25s,background .25s;font-size:11.5px;color:var(--silver)}
+.device .e{font-size:20px;display:block;margin-bottom:6px;filter:grayscale(.3)}
+.device:hover{border-color:var(--line-strong);color:#fff}
+.device.on{border-color:var(--ember);background:rgba(255,107,44,.08);color:#fff}
+.device.on .e{filter:none}
+.ctrl{margin-bottom:18px}
+.ctrl label{display:flex;justify-content:space-between;font-size:12px;color:var(--silver);margin-bottom:9px}
+.ctrl label b{color:#fff;font-weight:500;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;width:100%;height:3px;border-radius:3px;
+  background:linear-gradient(90deg,var(--white) var(--p,50%),rgba(255,255,255,.14) var(--p,50%));outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+  background:#fff;cursor:pointer;box-shadow:0 0 0 4px rgba(255,255,255,.08);transition:box-shadow .2s}
+input[type=range]::-webkit-slider-thumb:hover{box-shadow:0 0 0 6px rgba(255,107,44,.25)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:none;border-radius:50%;background:#fff;cursor:pointer}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw{width:30px;height:30px;border-radius:9px;border:2px solid transparent;transition:transform .2s,border-color .2s;position:relative}
+.sw:hover{transform:scale(1.12)}
+.sw.on{border-color:#fff}
+.stage{position:relative;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
+  background:radial-gradient(120% 120% at 50% 100%,#161618,#000 70%);min-height:560px;display:flex;flex-direction:column}
+#studioCanvas{flex:1;width:100%;display:block}
+.stage-bar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;
+  align-items:center;padding:16px 18px;z-index:3;
+  background:linear-gradient(180deg,rgba(0,0,0,.6),transparent)}
+.stage-name{font-family:'Bebas Neue';font-size:22px;letter-spacing:.04em}
+.stage-name span{color:var(--silver);font-size:13px;font-family:'Space Grotesk'}
+.stage-foot{position:absolute;bottom:0;left:0;right:0;display:flex;gap:10px;padding:16px 18px;z-index:3;
+  background:linear-gradient(0deg,rgba(0,0,0,.65),transparent)}
+.toggle-row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:30px;padding:7px 13px;font-size:11.5px;color:var(--silver);
+  transition:.22s;display:inline-flex;gap:7px;align-items:center}
+.chip:hover{border-color:var(--line-strong);color:#fff}
+.chip.on{background:#fff;color:#000;border-color:#fff}
+.chip .d{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.5}
+.chip.on .d{opacity:1;background:var(--ember)}
+
+/* AI box */
+.aibox{margin-top:18px}
+.ai-input{display:flex;gap:9px}
+.ai-input input{flex:1;background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:10px;
+  padding:11px 13px;color:#fff;font-family:'Inter';font-size:13px;outline:none;transition:border-color .2s}
+.ai-input input:focus{border-color:var(--ember)}
+.ai-input input::placeholder{color:var(--dim)}
+.ai-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.ai-tags span{font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:20px;
+  padding:4px 9px;transition:.2s}
+.ai-tags span:hover{color:#fff;border-color:var(--line-strong)}
+
+/* ================= FEED ================= */
+.feed-head{display:flex;justify-content:space-between;align-items:center;padding:30px 0 22px;flex-wrap:wrap;gap:16px}
+.tabs{display:flex;gap:4px;background:rgba(255,255,255,.04);padding:4px;border-radius:12px;border:1px solid var(--line)}
+.tabs button{padding:8px 16px;font-size:12.5px;color:var(--silver);border-radius:9px;transition:.22s}
+.tabs button.on{background:#fff;color:#000;font-weight:500}
+.masonry{columns:3;column-gap:18px;padding-bottom:80px}
+.post{break-inside:avoid;margin-bottom:18px;border:1px solid var(--line);border-radius:var(--r);
+  overflow:hidden;background:var(--panel-solid);transition:border-color .3s,transform .3s var(--ease)}
+.post:hover{border-color:var(--line-strong);transform:translateY(-3px)}
+.post .canvas-holder{position:relative;width:100%}
+.post canvas{display:block;width:100%}
+.post .ov{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:12px 14px;background:linear-gradient(0deg,rgba(0,0,0,.7),transparent 55%);opacity:0;transition:.3s}
+.post:hover .ov{opacity:1}
+.post .ov .remix{font-size:11px;border:1px solid var(--line-strong);border-radius:20px;padding:6px 12px;background:rgba(0,0,0,.4);backdrop-filter:blur(8px)}
+.post .ov .remix:hover{background:#fff;color:#000}
+.post .meta{padding:13px 15px}
+.post .meta .top{display:flex;align-items:center;gap:9px}
+.post .av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;color:#000;flex-shrink:0}
+.post .meta .name{font-size:12.5px;font-weight:500}
+.post .meta .style{font-size:11px;color:var(--dim);margin-left:auto;font-family:'Inter'}
+.post .react{display:flex;gap:14px;margin-top:11px;align-items:center}
+.post .react button{font-size:12px;color:var(--silver);display:flex;align-items:center;gap:6px;transition:.2s}
+.post .react button:hover{color:#fff}
+.post .react button.liked{color:var(--ember)}
+.post .react .e{font-size:14px}
+
+/* ================= BATTLES ================= */
+.battle-arena{display:grid;grid-template-columns:1fr 120px 1fr;gap:0;margin:28px 0;
+  border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--panel-solid)}
+.fighter{position:relative;min-height:430px;display:flex;flex-direction:column}
+.fighter canvas{flex:1;width:100%}
+.fighter .info{position:absolute;top:0;left:0;right:0;padding:18px;z-index:2;
+  background:linear-gradient(180deg,rgba(0,0,0,.6),transparent)}
+.fighter .info .name{font-family:'Bebas Neue';font-size:24px;letter-spacing:.04em}
+.fighter .info .h{font-size:11px;color:var(--silver);letter-spacing:.15em;text-transform:uppercase}
+.fighter .votebtn{position:absolute;bottom:18px;left:18px;right:18px;z-index:2}
+.vs{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#0a0a0c,#000);border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.vs .big{font-family:'Bebas Neue';font-size:40px;letter-spacing:.05em}
+.vs .big i{color:var(--ember);font-style:normal}
+.vs .timer{font-size:11px;color:var(--silver);letter-spacing:.18em;margin-top:6px;font-variant-numeric:tabular-nums}
+.votebar{height:5px;border-radius:5px;background:#1a1a1c;overflow:hidden;margin-top:auto;position:relative;z-index:2}
+.votebar i{display:block;height:100%;background:linear-gradient(90deg,var(--ember),#ff9558);transition:width .6s var(--ease)}
+
+.lboard{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel-solid)}
+.lrow{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:14px;padding:15px 20px;
+  border-bottom:1px solid var(--line);transition:background .2s}
+.lrow:last-child{border-bottom:none}
+.lrow:hover{background:rgba(255,255,255,.025)}
+.lrow .rank{font-family:'Bebas Neue';font-size:22px;color:var(--dim)}
+.lrow.top .rank{color:var(--ember)}
+.lrow .who{display:flex;align-items:center;gap:11px}
+.lrow .who .name{font-size:13.5px;font-weight:500}
+.lrow .who .sub{font-size:11px;color:var(--dim)}
+.lrow .pts{font-family:'Bebas Neue';font-size:20px;letter-spacing:.03em}
+.lrow .pts span{font-size:11px;color:var(--dim);font-family:'Space Grotesk'}
+
+/* ================= ROOMS ================= */
+.rooms-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:28px 0 80px}
+.room{position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;
+  min-height:260px;display:flex;flex-direction:column;justify-content:flex-end;
+  transition:border-color .35s,transform .35s var(--ease)}
+.room:hover{border-color:var(--line-strong);transform:translateY(-4px)}
+.room canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;opacity:.85}
+.room .shade{position:absolute;inset:0;z-index:1;
+  background:linear-gradient(0deg,rgba(0,0,0,.9) 5%,rgba(0,0,0,.2) 60%,rgba(0,0,0,.5))}
+.room .body{position:relative;z-index:2;padding:22px}
+.room .live{position:absolute;top:16px;left:16px;z-index:2;display:flex;align-items:center;gap:7px;
+  font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#fff;
+  background:rgba(0,0,0,.4);border:1px solid var(--line);padding:5px 10px;border-radius:20px;backdrop-filter:blur(6px)}
+.room .live .dot{width:6px;height:6px;border-radius:50%;background:var(--ember);box-shadow:0 0 8px var(--ember);animation:pulse 1.6s infinite}
+.room h3{font-family:'Bebas Neue';font-size:28px;letter-spacing:.03em}
+.room p{font-size:12.5px;color:var(--silver);font-family:'Inter';font-weight:300;margin-top:4px}
+.room .occ{position:absolute;top:16px;right:16px;z-index:2;display:flex;align-items:center}
+.room .occ .a{width:24px;height:24px;border-radius:50%;border:2px solid #000;margin-left:-9px;
+  display:grid;place-items:center;font-size:10px;font-weight:600;color:#000}
+.room .enter{margin-top:16px;width:100%}
+
+/* live room view */
+.liveroom{display:grid;grid-template-columns:1fr 320px;gap:18px;padding:28px 0 70px;min-height:70vh}
+.liveroom .stagewrap{position:relative;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:#000}
+.liveroom canvas{width:100%;display:block;min-height:520px}
+.liveroom .chat{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);background:var(--panel-solid);overflow:hidden}
+.chat-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.chat-head .t{font-family:'Bebas Neue';font-size:20px;letter-spacing:.03em}
+.chat-msgs{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:13px;max-height:460px}
+.msg{font-size:13px;line-height:1.5;font-family:'Inter'}
+.msg .u{font-weight:600;font-family:'Space Grotesk';margin-right:7px}
+.msg .u.sys{color:var(--ember)}
+.chat-input{display:flex;gap:8px;padding:14px;border-top:1px solid var(--line)}
+.chat-input input{flex:1;background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:10px;
+  padding:10px 13px;color:#fff;font-size:13px;outline:none;font-family:'Inter'}
+.chat-input input:focus{border-color:var(--ember)}
+
+/* ================= PROFILE / GAMIFICATION ================= */
+.profile-hero{display:flex;gap:26px;align-items:center;padding:34px 0;flex-wrap:wrap}
+.bigav{width:96px;height:96px;border-radius:24px;display:grid;place-items:center;font-family:'Bebas Neue';
+  font-size:44px;color:#000;flex-shrink:0;position:relative}
+.bigav::after{content:"";position:absolute;inset:-6px;border-radius:28px;border:1px solid var(--line);}
+.profile-hero .pinfo h2{font-family:'Bebas Neue';font-size:42px;letter-spacing:.03em;line-height:1}
+.profile-hero .pinfo .rank{color:var(--ember);font-size:13px;letter-spacing:.18em;text-transform:uppercase;margin-top:6px}
+.xpbar{margin-top:14px;width:280px;max-width:100%}
+.xpbar .track{height:6px;border-radius:6px;background:#181819;overflow:hidden}
+.xpbar .track i{display:block;height:100%;background:linear-gradient(90deg,var(--ember),#ff9d63);border-radius:6px;transition:width 1s var(--ease)}
+.xpbar .lab{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:7px}
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px;padding:10px 0 80px}
+.ach{border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center;transition:.3s;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent)}
+.ach:hover{border-color:var(--line-strong)}
+.ach.locked{opacity:.32}
+.ach .e{font-size:28px}
+.ach .t{font-size:12.5px;font-weight:600;margin-top:10px}
+.ach .d{font-size:10.5px;color:var(--dim);margin-top:4px;font-family:'Inter';line-height:1.4}
+
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:6px 0 30px}
+.stat{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--panel-solid)}
+.stat .n{font-family:'Bebas Neue';font-size:34px;letter-spacing:.02em;line-height:1}
+.stat .n i{color:var(--ember);font-style:normal}
+.stat .k{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-top:7px}
+
+/* ---------- onboarding modal ---------- */
+.scrim{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.78);backdrop-filter:blur(10px);
+  display:none;align-items:center;justify-content:center;padding:24px;animation:fade .4s}
+.scrim.show{display:flex}
+@keyframes fade{from{opacity:0}}
+.modal{width:min(520px,100%);border:1px solid var(--line-strong);border-radius:22px;
+  background:linear-gradient(180deg,#0e0e10,#050505);padding:38px;position:relative;overflow:hidden}
+.modal .mglow{position:absolute;top:-80px;right:-80px;width:260px;height:260px;border-radius:50%;
+  background:var(--ember-soft);filter:blur(80px);opacity:.35}
+.modal .eyebrow{margin-bottom:18px}
+.modal h2{font-family:'Bebas Neue';font-size:40px;letter-spacing:.03em;line-height:1;margin-bottom:8px}
+.modal p.lead{color:var(--silver);font-size:13.5px;font-family:'Inter';font-weight:300;margin-bottom:26px;line-height:1.6}
+.field{margin-bottom:20px}
+.field label{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:11px}
+.field input{width:100%;background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:12px;
+  padding:14px 16px;color:#fff;font-size:15px;outline:none;font-family:'Space Grotesk';transition:border-color .2s}
+.field input:focus{border-color:var(--ember)}
+.avpick{display:flex;gap:10px;flex-wrap:wrap}
+.avopt{width:46px;height:46px;border-radius:50%;border:2px solid transparent;cursor:pointer;
+  display:grid;place-items:center;font-weight:700;color:#000;font-size:17px;transition:transform .2s,border-color .2s}
+.avopt:hover{transform:scale(1.1)}
+.avopt.on{border-color:#fff}
+.modal .actions{display:flex;gap:12px;margin-top:30px}
+.modal .actions .btn{flex:1;justify-content:center}
+.skip{text-align:center;margin-top:16px;font-size:12px;color:var(--dim)}
+.skip a{color:var(--silver);text-decoration:underline;text-underline-offset:3px}
+
+/* toast */
+.toast-wrap{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:120;
+  display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none}
+.toast{background:rgba(12,12,14,.94);border:1px solid var(--line-strong);border-radius:30px;
+  padding:12px 22px;font-size:13px;display:flex;align-items:center;gap:10px;
+  backdrop-filter:blur(12px);animation:toastIn .4s var(--ease);box-shadow:0 20px 60px -20px rgba(0,0,0,.8)}
+@keyframes toastIn{from{opacity:0;transform:translateY(16px)}}
+.toast .e{font-size:16px}
+
+/* sound toggle floating */
+.sound-fab{position:fixed;bottom:24px;right:24px;z-index:55;width:48px;height:48px;border-radius:50%;
+  border:1px solid var(--line-strong);background:rgba(10,10,12,.7);backdrop-filter:blur(12px);
+  display:grid;place-items:center;transition:.25s}
+.sound-fab:hover{border-color:#fff}
+.sound-fab .bars{display:flex;gap:2.5px;align-items:flex-end;height:16px}
+.sound-fab .bars i{width:2.5px;background:#fff;border-radius:2px;height:5px}
+.sound-fab.on .bars i{animation:eq .9s ease-in-out infinite}
+.sound-fab.on .bars i:nth-child(2){animation-delay:.2s}
+.sound-fab.on .bars i:nth-child(3){animation-delay:.4s}
+.sound-fab.on .bars i:nth-child(4){animation-delay:.1s}
+@keyframes eq{0%,100%{height:4px}50%{height:15px}}
+
+footer{border-top:1px solid var(--line);padding:50px 0 40px;position:relative;z-index:12;background:#000}
+.foot{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:center}
+.foot .disc{font-size:11.5px;color:var(--dim);font-family:'Inter';max-width:52ch;line-height:1.6}
+
+/* ---------- responsive ---------- */
+@media(max-width:1024px){
+  .studio{grid-template-columns:1fr}
+  .liveroom{grid-template-columns:1fr}
+  .fgrid,.rooms-grid{grid-template-columns:repeat(2,1fr)}
+  .masonry{columns:2}
+}
+@media(max-width:760px){
+  body{cursor:auto}
+  .cursor-dot,.cursor-ring,#cursorTrail{display:none}
+  .navlinks{display:none}
+  .burger{display:flex}
+  .nav-right .userchip span{display:none}
+  .fgrid,.rooms-grid,.stat-row,.battle-arena{grid-template-columns:1fr}
+  .battle-arena{grid-template-rows:auto auto auto}
+  .vs{flex-direction:row;gap:14px;padding:14px}
+  .masonry{columns:1}
+  .metrics{gap:28px}
+  .wrap{padding:0 18px}
+  .nav{padding:14px 18px}
+  .mobile-menu.show{display:flex}
+}
+.mobile-menu{display:none;position:fixed;top:62px;left:14px;right:14px;z-index:49;
+  background:rgba(10,10,12,.97);backdrop-filter:blur(16px);border:1px solid var(--line-strong);
+  border-radius:16px;flex-direction:column;padding:10px;animation:pageIn .3s}
+.mobile-menu a{padding:14px 16px;font-size:15px;border-radius:10px;color:var(--silver)}
+.mobile-menu a:active{background:rgba(255,255,255,.06);color:#fff}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<canvas id="ambient"></canvas>
+<div class="vignette"></div>
+<div class="grain"></div>
+<canvas id="cursorTrail"></canvas>
+<div class="cursor-ring" id="cRing"></div>
+<div class="cursor-dot" id="cDot"></div>
+
+<!-- =================== APP =================== -->
+<div class="app">
+  <!-- NAV -->
+  <nav class="nav">
+    <div class="brand" data-go="home" style="cursor:none">
+      <div class="mark"></div>
+      <b>SMOKE<span>VERSE</span></b>
+    </div>
+    <div class="navlinks" id="navlinks">
+      <a data-go="home" class="active">Home</a>
+      <a data-go="studio">Studio</a>
+      <a data-go="feed">Live Feed</a>
+      <a data-go="battles">Battles</a>
+      <a data-go="rooms">Rooms</a>
+      <a data-go="profile">Profile</a>
+    </div>
+    <div class="nav-right">
+      <div class="userchip" data-go="profile" id="userChip">
+        <div class="av" id="navAv">?</div>
+        <span id="navName">Guest</span>
+      </div>
+      <button class="btn btn-ember btn-sm" data-go="studio">Create</button>
+      <div class="burger" id="burger"><span></span><span></span><span></span></div>
+    </div>
+  </nav>
+  <div class="mobile-menu" id="mobileMenu">
+    <a data-go="home">Home</a>
+    <a data-go="studio">Studio</a>
+    <a data-go="feed">Live Feed</a>
+    <a data-go="battles">Battles</a>
+    <a data-go="rooms">Rooms</a>
+    <a data-go="profile">Profile</a>
+  </div>
+
+  <!-- ============ HOME ============ -->
+  <section class="page show" id="page-home">
+    <canvas id="hero-smoke"></canvas>
+    <div class="hero">
+      <div class="kicker">An anonymous smoke-art atmosphere</div>
+      <h1>
+        <span class="l" style="animation-delay:.25s">Create&nbsp;Smoke.</span><br>
+        <span class="l" style="animation-delay:.45s">Share&nbsp;Art.</span><br>
+        <span class="l em" style="animation-delay:.65s">Rule&nbsp;The&nbsp;<b>Atmosphere.</b></span>
+      </h1>
+      <p class="sub">A cinematic creative community where you sculpt living smoke, publish it to a global feed, and battle for the leaderboard — no signup, no pressure. Move your cursor; the air already responds.</p>
+      <div class="cta">
+        <button class="btn btn-primary" id="enterBtn">Enter instantly →</button>
+        <button class="btn btn-ghost" data-go="feed">Explore live feed</button>
+        <button class="btn btn-ghost" data-go="studio">Create smoke art</button>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="n"><i>12.4</i>k</div><div class="k">Creations tonight</div></div>
+        <div class="metric"><div class="n">38</div><div class="k">Live rooms</div></div>
+        <div class="metric"><div class="n"><i>7</i></div><div class="k">Battles in progress</div></div>
+      </div>
+      <div class="scrollcue">Scroll<div class="line"></div></div>
+    </div>
+
+    <div class="strip">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow" style="margin-bottom:18px">What lives inside</div>
+            <h2>Nine ways to move the air</h2>
+          </div>
+          <p>Every surface here is the same real particle engine. What you sculpt in the studio is exactly what drifts across the feed.</p>
+        </div>
+        <div class="fgrid" id="featureGrid"></div>
+      </div>
+    </div>
+
+    <footer>
+      <div class="wrap foot">
+        <div class="brand"><div class="mark"></div><b>SMOKE<span>VERSE</span></b></div>
+        <p class="disc">SmokeVerse is a fictional digital-art concept. Everything here is animated particle simulation — no real smoking, products, or substances are involved, promoted, or sold. Built for creativity, not consumption.</p>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ============ STUDIO ============ -->
+  <section class="page" id="page-studio">
+    <div class="wrap">
+      <div class="section-head" style="margin:30px 0 6px">
+        <div>
+          <div class="eyebrow" style="margin-bottom:16px">Smoke Creator Studio</div>
+          <h2>Sculpt your signature</h2>
+        </div>
+      </div>
+      <div class="studio">
+        <!-- left: device + AI -->
+        <div>
+          <div class="panel">
+            <h4>Device</h4>
+            <div class="devices" id="deviceList"></div>
+          </div>
+          <div class="panel aibox" style="margin-top:18px">
+            <h4>AI Smoke Generator</h4>
+            <div class="ai-input">
+              <input id="aiPrompt" placeholder="red dragon smoke, neon sparks…" />
+              <button class="btn btn-ember btn-sm" id="aiGo">Cast</button>
+            </div>
+            <div class="ai-tags" id="aiTags"></div>
+          </div>
+        </div>
+        <!-- center: stage -->
+        <div class="stage">
+          <div class="stage-bar">
+            <div class="stage-name" id="stageName">Cyberpunk Vape <span>· untitled drift</span></div>
+            <button class="chip" id="resetBtn">↺ Reset</button>
+          </div>
+          <canvas id="studioCanvas"></canvas>
+          <div class="stage-foot">
+            <div class="toggle-row" id="fxToggles"></div>
+            <button class="btn btn-primary btn-sm" id="publishBtn" style="margin-left:auto">Publish to feed</button>
+          </div>
+        </div>
+        <!-- right: controls -->
+        <div>
+          <div class="panel">
+            <h4>Atmosphere</h4>
+            <div class="ctrl"><label>Density <b id="vDensity">60</b></label><input type="range" id="density" min="10" max="100" value="60"></div>
+            <div class="ctrl"><label>Speed <b id="vSpeed">50</b></label><input type="range" id="speed" min="5" max="100" value="50"></div>
+            <div class="ctrl"><label>Swirl <b id="vSwirl">45</b></label><input type="range" id="swirl" min="0" max="100" value="45"></div>
+            <div class="ctrl"><label>Particle size <b id="vSize">50</b></label><input type="range" id="psize" min="20" max="100" value="50"></div>
+            <div class="ctrl"><label>Glow <b id="vGlow">40</b></label><input type="range" id="glow" min="0" max="100" value="40"></div>
+          </div>
+          <div class="panel" style="margin-top:18px">
+            <h4>Color</h4>
+            <div class="swatches" id="swatches"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FEED ============ -->
+  <section class="page" id="page-feed">
+    <div class="wrap">
+      <div class="feed-head">
+        <div>
+          <div class="eyebrow" style="margin-bottom:14px">Global live feed</div>
+          <h2 style="font-family:'Bebas Neue';font-size:clamp(34px,5vw,56px);letter-spacing:.02em">The Atmosphere</h2>
+        </div>
+        <div class="tabs" id="feedTabs">
+          <button class="on" data-tab="trending">Trending</button>
+          <button data-tab="fresh">Fresh</button>
+          <button data-tab="following">Following</button>
+        </div>
+      </div>
+      <div class="masonry" id="feedGrid"></div>
+    </div>
+  </section>
+
+  <!-- ============ BATTLES ============ -->
+  <section class="page" id="page-battles">
+    <div class="wrap">
+      <div class="feed-head">
+        <div>
+          <div class="eyebrow" style="margin-bottom:14px">Smoke Battles · live</div>
+          <h2 style="font-family:'Bebas Neue';font-size:clamp(34px,5vw,56px);letter-spacing:.02em">Two drifts enter</h2>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="newBattle">⚡ Next match</button>
+      </div>
+      <div class="battle-arena" id="battleArena"></div>
+      <div class="section-head" style="margin:46px 0 22px">
+        <h2 style="font-family:'Bebas Neue';font-size:clamp(28px,4vw,44px)">Leaderboard</h2>
+        <div class="tabs" id="lbTabs">
+          <button class="on" data-lb="daily">Daily</button>
+          <button data-lb="weekly">Weekly</button>
+          <button data-lb="alltime">All-time</button>
+        </div>
+      </div>
+      <div class="lboard" id="leaderboard"></div>
+      <div style="height:80px"></div>
+    </div>
+  </section>
+
+  <!-- ============ ROOMS ============ -->
+  <section class="page" id="page-rooms">
+    <div class="wrap" id="roomsListWrap">
+      <div class="feed-head">
+        <div>
+          <div class="eyebrow" style="margin-bottom:14px">Live smoke rooms</div>
+          <h2 style="font-family:'Bebas Neue';font-size:clamp(34px,5vw,56px);letter-spacing:.02em">Step into the haze</h2>
+        </div>
+      </div>
+      <div class="rooms-grid" id="roomsGrid"></div>
+    </div>
+    <div class="wrap" id="liveRoomWrap" style="display:none">
+      <div class="feed-head">
+        <button class="btn btn-ghost btn-sm" id="leaveRoom">← All rooms</button>
+        <div class="eyebrow" id="liveRoomTitle" style="margin:0">Cyberpunk Lounge</div>
+      </div>
+      <div class="liveroom">
+        <div class="stagewrap">
+          <canvas id="roomCanvas"></canvas>
+        </div>
+        <div class="chat">
+          <div class="chat-head"><div class="t">Room chat</div><div style="font-size:11px;color:var(--dim)" id="roomOcc">42 here</div></div>
+          <div class="chat-msgs" id="chatMsgs"></div>
+          <div class="chat-input">
+            <input id="chatInput" placeholder="Say something to the room…" maxlength="160">
+            <button class="btn btn-ember btn-sm" id="chatSend">↑</button>
+          </div>
+        </div>
+      </div>
+      <div style="height:60px"></div>
+    </div>
+  </section>
+
+  <!-- ============ PROFILE ============ -->
+  <section class="page" id="page-profile">
+    <div class="wrap">
+      <div class="profile-hero">
+        <div class="bigav" id="profAv">?</div>
+        <div class="pinfo">
+          <h2 id="profName">Guest</h2>
+          <div class="rank" id="profRank">Ash Initiate · Rank 4</div>
+          <div class="xpbar">
+            <div class="track"><i id="xpFill" style="width:64%"></i></div>
+            <div class="lab"><span id="xpNow">1,280 XP</span><span id="xpNext">720 to Ember Adept</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="stat-row" id="profStats"></div>
+      <div class="section-head" style="margin:18px 0 18px">
+        <h2 style="font-family:'Bebas Neue';font-size:clamp(28px,4vw,44px)">Achievements</h2>
+        <p>Unlock effects by creating, remixing and winning. No streaks held hostage — progress only.</p>
+      </div>
+      <div class="ach-grid" id="achGrid"></div>
+    </div>
+  </section>
+</div>
+
+<!-- onboarding -->
+<div class="scrim" id="onboard">
+  <div class="modal">
+    <div class="mglow"></div>
+    <div class="eyebrow">No account needed</div>
+    <h2>Choose how the air sees you</h2>
+    <p class="lead">Pick a temporary identity and you're in. You can save it later — or vanish like smoke. Nothing is required.</p>
+    <div class="field">
+      <label>Nickname</label>
+      <input id="nickInput" placeholder="e.g. NoirDrifter" maxlength="18" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>Avatar tint</label>
+      <div class="avpick" id="avPick"></div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-ember" id="enterConfirm">Enter SmokeVerse →</button>
+    </div>
+    <div class="skip"><a id="randomMe">surprise me</a> · <a id="skipOnboard">just let me look around</a></div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+<button class="sound-fab" id="soundFab" title="Ambient sound">
+  <div class="bars"><i></i><i></i><i></i><i></i></div>
+</button>
+
+<script>
+/* ============================================================
+   SMOKEVERSE — single-file engine
+   Real canvas smoke field, reactive cursor, studio synced to feed
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const reduceMotion=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const isTouch=matchMedia('(hover:none)').matches;
+
+/* ---- palettes & data ---- */
+const TINTS=['#ff6b2c','#5bc8ff','#b388ff','#7CFFB2','#ff5d8f','#ffd166','#e0e0e0','#ff3b3b'];
+const SMOKE_COLORS=[
+  {n:'Ghost',c:'#dfe3ea'},{n:'Ember',c:'#ff6b2c'},{n:'Cyber',c:'#5bc8ff'},
+  {n:'Violet',c:'#b388ff'},{n:'Toxic',c:'#8dff7a'},{n:'Rose',c:'#ff5d8f'},
+  {n:'Gold',c:'#ffd166'},{n:'Blood',c:'#ff3b3b'}
+];
+const DEVICES=[
+  {id:'cig',e:'🚬',n:'Classic',sub:'cigarette'},
+  {id:'cigar',e:'🟤',n:'Luxury',sub:'cigar'},
+  {id:'vape',e:'💨',n:'Cyberpunk',sub:'vape'},
+  {id:'neon',e:'✨',n:'Neon',sub:'smoke stick'},
+  {id:'wand',e:'🪄',n:'Fantasy',sub:'smoke wand'},
+  {id:'dragon',e:'🐉',n:'Dragon',sub:'pipe'},
+  {id:'holo',e:'🔮',n:'Holographic',sub:'device'}
+];
+const FX=['Flame','Ash','Glow','Embers','Sparks','Fog'];
+const ADJ=['Noir','Velvet','Crimson','Phantom','Neon','Obsidian','Ghost','Lunar','Static','Ember','Cobalt','Hollow','Midnight','Silk','Vapor'];
+const NOUN=['Drifter','Haze','Coil','Specter','Ash','Serpent','Veil','Vortex','Cinder','Mirage','Plume','Wraith','Smolder','Eclipse'];
+const STYLES=['Dragon Pipe','Cyber Vape','Neon Stick','Noir Cigar','Fantasy Wand','Holo Device','Classic Drift'];
+const ROOMS=[
+  {id:'cyber',n:'Cyberpunk Lounge',d:'Rain-slick neon and basslines',c:'#5bc8ff',occ:42},
+  {id:'noir',n:'Noir Café',d:'Black coffee, slow jazz, slower smoke',c:'#dfe3ea',occ:28},
+  {id:'tokyo',n:'Tokyo Rain',d:'Midnight downpour over the district',c:'#b388ff',occ:67},
+  {id:'alley',n:'Midnight Alley',d:'Single flickering bulb, long shadows',c:'#ff6b2c',occ:19},
+  {id:'club',n:'Underground Club',d:'Below the city, above the rules',c:'#ff5d8f',occ:88},
+  {id:'dragon',n:"Dragon's Den",d:'Where the rare drifts gather',c:'#8dff7a',occ:34}
+];
+const CHAT_NAMES=['VelvetAsh','NeonWraith','Kø','smoke_lord','GhostInTheVape','mirage','Cinder77','noir.','静かな煙','PlumeQueen'];
+const CHAT_LINES=['this drift is unreal 🔥','how do you get that swirl??','remixing this rn','ok the violet one wins','someone start a battle','the rain ambience hits different','new rank lets gooo','teach me the dragon coil','pure art honestly','vortex mode is insane'];
+
+/* ---- session state ---- */
+const state={
+  name:null, tint:'#ff6b2c', avatar:'?',
+  device:'vape', color:'#5bc8ff',
+  density:60, speed:50, swirl:45, psize:50, glow:40,
+  fx:new Set(['Glow','Embers']),
+  sound:false
+};
+function avatarLetter(n){return (n||'?').trim()[0]?.toUpperCase()||'?';}
+
+/* ============================================================
+   SMOKE PARTICLE FIELD  — reusable engine
+   ============================================================ */
+class SmokeField{
+  constructor(canvas,opts={}){
+    this.cv=canvas; this.ctx=canvas.getContext('2d',{alpha:true});
+    this.opts=Object.assign({
+      density:60,speed:50,swirl:45,psize:50,glow:40,
+      color:'#5bc8ff',device:'vape',fx:new Set(),
+      emitterX:0.5,emitterY:0.92,ambient:false,bg:false,fit:'parent'
+    },opts);
+    this.parts=[]; this.embers=[]; this.t=0; this.dpr=Math.min(devicePixelRatio||1,2);
+    this.mouse={x:0,y:0,vx:0,vy:0,active:false};
+    this.W=0;this.H=0;this.alive=true;this.run=true;
+    this.resize();
+    this._loop=this._loop.bind(this);
+  }
+  resize(){
+    const r=this.cv.getBoundingClientRect();
+    let w=r.width||this.cv.clientWidth||300, h=r.height||this.cv.clientHeight||300;
+    if(this.opts.fit==='window'){w=innerWidth;h=innerHeight;}
+    this.W=w;this.H=h;
+    this.cv.width=w*this.dpr;this.cv.height=h*this.dpr;
+    this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
+  }
+  setColor(c){this.opts.color=c;}
+  hexToRgb(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(x=>x+x).join('');
+    return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+  emit(n){
+    const o=this.opts;
+    const ex=o.ambient? rand(0,this.W): this.W*o.emitterX;
+    const ey=o.ambient? rand(this.H*0.6,this.H+40): this.H*o.emitterY;
+    for(let i=0;i<n;i++){
+      const spread=o.ambient?rand(-60,60):rand(-14,14);
+      this.parts.push({
+        x:ex+spread, y:ey+rand(-6,6),
+        vx:rand(-.25,.25), vy:-rand(.3,.9)*(o.speed/50),
+        life:0, ttl:rand(120,260)*(o.ambient?1.5:1),
+        r:rand(8,26)*(o.psize/55)*(o.ambient?1.6:1),
+        seed:rand(0,1000), rot:rand(0,Math.PI*2),
+        a:rand(.04,.14)*(o.ambient?.6:1)
+      });
+    }
+  }
+  emitEmber(){
+    if(!(this.opts.fx.has('Embers')||this.opts.fx.has('Sparks')))return;
+    const o=this.opts;
+    const ex=this.W*o.emitterX, ey=this.H*o.emitterY;
+    this.embers.push({x:ex+rand(-10,10),y:ey,vx:rand(-.4,.4),vy:-rand(.6,1.8),
+      life:0,ttl:rand(50,120),r:rand(.8,2.2),spark:this.opts.fx.has('Sparks')});
+  }
+  update(){
+    const o=this.opts, sw=o.swirl/100, sp=o.speed/50;
+    const target = o.ambient? Math.round(o.density*0.5) : o.density;
+    const emitRate = Math.max(1,Math.round(target/14));
+    if(this.parts.length<target*6) this.emit(emitRate);
+    if(Math.random()<.5) this.emitEmber();
+
+    for(let i=this.parts.length-1;i>=0;i--){
+      const p=this.parts[i]; p.life++;
+      const noise=Math.sin((p.y*0.012)+p.seed+this.t*0.01)*sw*1.4
+                 +Math.cos((p.x*0.01)+p.seed*0.5+this.t*0.008)*sw;
+      p.vx+=noise*0.06;
+      p.vx*=0.98; p.vy*=0.992; p.vy-=0.004*sp;
+      // mouse push
+      if(this.mouse.active){
+        const dx=p.x-this.mouse.x, dy=p.y-this.mouse.y, d=Math.hypot(dx,dy);
+        if(d<140){const f=(1-d/140); p.vx+=(dx/d)*f*1.4+this.mouse.vx*0.04*f; p.vy+=(dy/d)*f*1.1+this.mouse.vy*0.04*f;}
+      }
+      p.x+=p.vx; p.y+=p.vy; p.r+=0.12*(o.psize/55);
+      if(p.life>p.ttl||p.y<-40||p.x<-80||p.x>this.W+80) this.parts.splice(i,1);
+    }
+    for(let i=this.embers.length-1;i>=0;i--){
+      const e=this.embers[i]; e.life++;
+      e.vy+=0.006; e.vx+=Math.sin(this.t*0.05+e.y*0.05)*0.02;
+      e.x+=e.vx; e.y+=e.vy;
+      if(e.life>e.ttl||e.y<-10) this.embers.splice(i,1);
+    }
+    this.t++;
+  }
+  draw(){
+    const ctx=this.ctx,o=this.opts;
+    ctx.clearRect(0,0,this.W,this.H);
+    ctx.globalCompositeOperation='lighter';
+    const [r,g,b]=this.hexToRgb(o.color);
+    const glow=o.glow/100;
+    for(const p of this.parts){
+      const lifeRatio=p.life/p.ttl;
+      const alpha=p.a*(1-lifeRatio)* (0.7+glow*0.9);
+      if(alpha<=0.002)continue;
+      const grd=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);
+      // smoke is mostly soft grey unless tinted by glow/color
+      const mix=clamp(0.25+glow*0.7,0,1);
+      const cr=Math.round(180*(1-mix)+r*mix);
+      const cg=Math.round(180*(1-mix)+g*mix);
+      const cb=Math.round(185*(1-mix)+b*mix);
+      grd.addColorStop(0,`rgba(${cr},${cg},${cb},${alpha})`);
+      grd.addColorStop(1,`rgba(${cr},${cg},${cb},0)`);
+      ctx.fillStyle=grd;
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.2832);ctx.fill();
+    }
+    // embers
+    for(const e of this.embers){
+      const a=(1-e.life/e.ttl);
+      const er=e.spark?255:255, eg=e.spark?Math.round(120+135*Math.random()):150, eb=e.spark?40:30;
+      ctx.fillStyle=`rgba(${er},${eg},${eb},${a})`;
+      ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,6.2832);ctx.fill();
+      if(e.spark){ctx.fillStyle=`rgba(255,255,255,${a*0.6})`;ctx.beginPath();ctx.arc(e.x,e.y,e.r*0.4,0,6.2832);ctx.fill();}
+    }
+    // flame at emitter
+    if(o.fx.has('Flame') && !o.ambient){
+      const ex=this.W*o.emitterX, ey=this.H*o.emitterY;
+      const fh=18+Math.sin(this.t*0.3)*4;
+      const fg=ctx.createRadialGradient(ex,ey,0,ex,ey-fh/2,fh);
+      fg.addColorStop(0,'rgba(255,220,120,.9)');
+      fg.addColorStop(.5,'rgba(255,120,30,.6)');
+      fg.addColorStop(1,'rgba(255,60,0,0)');
+      ctx.fillStyle=fg;ctx.beginPath();ctx.ellipse(ex,ey-fh/2,fh*0.5,fh,0,0,6.2832);ctx.fill();
+    }
+    // device tip glow
+    if(!o.ambient){
+      const ex=this.W*o.emitterX, ey=this.H*o.emitterY;
+      const tg=ctx.createRadialGradient(ex,ey,0,ex,ey,14);
+      tg.addColorStop(0,'rgba(255,90,30,.9)');tg.addColorStop(1,'rgba(255,90,30,0)');
+      ctx.fillStyle=tg;ctx.beginPath();ctx.arc(ex,ey,14,0,6.2832);ctx.fill();
+    }
+    ctx.globalCompositeOperation='source-over';
+  }
+  _loop(){
+    if(!this.alive)return;
+    if(this.run && !document.hidden){this.update();this.draw();}
+    requestAnimationFrame(this._loop);
+  }
+  start(){if(!this._started){this._started=true;requestAnimationFrame(this._loop);}}
+  destroy(){this.alive=false;}
+}
+
+/* ============================================================
+   AMBIENT BACKGROUND FIELD
+   ============================================================ */
+const ambientCv=$('#ambient');
+const ambient=new SmokeField(ambientCv,{ambient:true,fit:'window',density:46,speed:30,swirl:55,psize:80,glow:18,color:'#8a8aa0'});
+ambient.start();
+addEventListener('resize',()=>{ambient.resize();heroField&&heroField.resize();studio&&studio.resize();});
+document.addEventListener('mousemove',e=>{
+  ambient.mouse.vx=e.clientX-ambient.mouse.x; ambient.mouse.vy=e.clientY-ambient.mouse.y;
+  ambient.mouse.x=e.clientX; ambient.mouse.y=e.clientY; ambient.mouse.active=true;
+});
+
+/* ============================================================
+   HERO FIELD (full screen, big drift, mouse reactive)
+   ============================================================ */
+const heroField=new SmokeField($('#hero-smoke'),{fit:'window',density:70,speed:38,swirl:60,psize:90,glow:30,color:'#cfd4e0',emitterY:1.05,emitterX:0.5});
+heroField.opts.ambient=false;
+// hero uses two emitters; override emit for spread
+heroField._origEmit=heroField.emit;
+heroField.emit=function(n){const o=this.opts;for(let i=0;i<n;i++){const ex=this.W*rand(0.2,0.8);this.parts.push({x:ex,y:this.H+rand(0,30),vx:rand(-.3,.3),vy:-rand(.4,1)*(o.speed/50),life:0,ttl:rand(180,340),r:rand(14,40)*(o.psize/70),seed:rand(0,1000),rot:0,a:rand(.05,.12)});}};
+heroField.start();
+document.addEventListener('mousemove',e=>{
+  heroField.mouse.vx=e.clientX-heroField.mouse.x;heroField.mouse.vy=e.clientY-heroField.mouse.y;
+  heroField.mouse.x=e.clientX;heroField.mouse.y=e.clientY;heroField.mouse.active=true;
+});
+
+/* ============================================================
+   CUSTOM CURSOR + SMOKE TRAIL
+   ============================================================ */
+if(!isTouch){
+  const dot=$('#cDot'),ring=$('#cRing');
+  let mx=innerWidth/2,my=innerHeight/2,rx=mx,ry=my;
+  const tcv=$('#cursorTrail'),tctx=tcv.getContext('2d');
+  function tres(){tcv.width=innerWidth;tcv.height=innerHeight;}
+  tres();addEventListener('resize',tres);
+  const trail=[];
+  addEventListener('mousemove',e=>{
+    mx=e.clientX;my=e.clientY;
+    dot.style.left=mx+'px';dot.style.top=my+'px';
+    for(let i=0;i<2;i++)trail.push({x:mx+rand(-4,4),y:my+rand(-4,4),vx:rand(-.3,.3),vy:rand(-.6,-.1),life:0,ttl:rand(28,54),r:rand(6,13)});
+  });
+  document.addEventListener('mousedown',()=>{ring.style.width='22px';ring.style.height='22px';ring.style.borderColor='var(--ember)';});
+  document.addEventListener('mouseup',()=>{ring.style.width='34px';ring.style.height='34px';ring.style.borderColor='var(--line-strong)';});
+  $$('a,button,.device,.sw,.fcard,.room,.post,.chip,.avopt,.lrow').forEach;
+  document.addEventListener('mouseover',e=>{
+    if(e.target.closest('a,button,[data-go],.device,.sw,.avopt,.chip')){
+      ring.style.width='46px';ring.style.height='46px';
+    }else{ring.style.width='34px';ring.style.height='34px';}
+  });
+  function ctrail(){
+    rx+=(mx-rx)*0.18;ry+=(my-ry)*0.18;
+    ring.style.left=rx+'px';ring.style.top=ry+'px';
+    tctx.clearRect(0,0,tcv.width,tcv.height);
+    tctx.globalCompositeOperation='lighter';
+    for(let i=trail.length-1;i>=0;i--){
+      const p=trail[i];p.life++;p.x+=p.vx;p.y+=p.vy;p.vy-=0.01;p.r+=0.4;
+      const a=(1-p.life/p.ttl)*0.16;
+      if(a<=0){trail.splice(i,1);continue;}
+      const g=tctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);
+      g.addColorStop(0,`rgba(200,205,215,${a})`);g.addColorStop(1,'rgba(200,205,215,0)');
+      tctx.fillStyle=g;tctx.beginPath();tctx.arc(p.x,p.y,p.r,0,6.2832);tctx.fill();
+    }
+    tctx.globalCompositeOperation='source-over';
+    requestAnimationFrame(ctrail);
+  }
+  ctrail();
+}
+
+/* ============================================================
+   NAVIGATION / ROUTING
+   ============================================================ */
+let studio=null, currentRoom=null;
+function go(page){
+  $$('.page').forEach(p=>p.classList.remove('show'));
+  const el=$('#page-'+page); if(el)el.classList.add('show');
+  $$('.navlinks a').forEach(a=>a.classList.toggle('active',a.dataset.go===page));
+  $('#mobileMenu').classList.remove('show');
+  window.scrollTo({top:0,behavior:reduceMotion?'auto':'smooth'});
+  if(page==='studio')ensureStudio();
+  if(page==='rooms')showRoomList();
+  if(page==='battles')ensureBattles();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-go]');
+  if(t){go(t.dataset.go);}
+});
+$('#burger').onclick=()=>$('#mobileMenu').classList.toggle('show');
+
+/* ============================================================
+   ONBOARDING
+   ============================================================ */
+function buildAvPick(){
+  const wrap=$('#avPick');wrap.innerHTML='';
+  TINTS.forEach(c=>{
+    const d=document.createElement('div');d.className='avopt';d.style.background=c;
+    d.textContent='A';d.dataset.c=c;
+    if(c===state.tint)d.classList.add('on');
+    d.onclick=()=>{state.tint=c;$$('.avopt').forEach(x=>x.classList.remove('on'));d.classList.add('on');syncAvatars();};
+    wrap.appendChild(d);
+  });
+}
+function syncAvatars(){
+  const L=state.avatar;
+  $('#navAv').textContent=L;$('#navAv').style.background=state.tint;
+  $('#profAv').textContent=L;$('#profAv').style.background=state.tint;
+  $('#navName').textContent=state.name||'Guest';
+  $('#profName').textContent=state.name||'Guest';
+  $$('.avopt').forEach(x=>x.textContent=L);
+}
+function openOnboard(){$('#onboard').classList.add('show');setTimeout(()=>$('#nickInput').focus(),300);}
+function closeOnboard(){$('#onboard').classList.remove('show');}
+$('#enterBtn').onclick=openOnboard;
+$('#randomMe').onclick=()=>{$('#nickInput').value=pick(ADJ)+pick(NOUN);state.tint=pick(TINTS);buildAvPick();state.avatar=avatarLetter($('#nickInput').value);syncAvatars();};
+$('#skipOnboard').onclick=()=>{closeOnboard();go('feed');toast('👀','Looking around as a guest');};
+$('#nickInput').addEventListener('input',e=>{state.avatar=avatarLetter(e.target.value);syncAvatars();});
+$('#enterConfirm').onclick=()=>{
+  const n=$('#nickInput').value.trim()||pick(ADJ)+pick(NOUN);
+  state.name=n;state.avatar=avatarLetter(n);
+  syncAvatars();closeOnboard();
+  toast('🌫️','Welcome, '+n+' — the air is yours');
+  go('studio');
+};
+$('#nickInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('#enterConfirm').click();});
+
+/* ============================================================
+   FEATURE GRID (home)
+   ============================================================ */
+const FEATURES=[
+  {ic:'🎛️',t:'Creator Studio',d:'Sculpt density, swirl, glow and color on a live particle stage.',go:'studio'},
+  {ic:'🌐',t:'Global Feed',d:'Every published drift, animating in real time. Remix any of them.',go:'feed'},
+  {ic:'⚔️',t:'Smoke Battles',d:'1v1 live duels and theme challenges decided by community votes.',go:'battles'},
+  {ic:'🛋️',t:'Live Rooms',d:'Noir cafés to underground clubs — chat while the haze drifts.',go:'rooms'},
+  {ic:'🤖',t:'AI Generator',d:'Describe a vibe in words; watch it become animated smoke.',go:'studio'},
+  {ic:'🏆',t:'Progression',d:'XP, ranks and unlockable effects — earned, never coerced.',go:'profile'},
+  {ic:'🎨',t:'Seven Devices',d:'Cigar to dragon pipe to holographic emitter, each its own feel.',go:'studio'},
+  {ic:'🔊',t:'Sound Design',d:'Rain, wind and low cinematic bass. One tap to silence.',go:null},
+  {ic:'💎',t:'Gallery Mode',d:'Cinematic replays and screenshots of your rarest creations.',go:'profile'}
+];
+(function(){
+  const g=$('#featureGrid');
+  FEATURES.forEach((f,i)=>{
+    const c=document.createElement('div');c.className='fcard';
+    if(f.go)c.dataset.go=f.go;
+    c.innerHTML=`<div class="glow"></div><div class="ix">0${i+1}</div>
+      <div><div class="ic">${f.ic}</div><h3>${f.t}</h3><p>${f.d}</p></div>`;
+    g.appendChild(c);
+  });
+})();
+
+/* ============================================================
+   STUDIO
+   ============================================================ */
+function ensureStudio(){
+  if(studio){studio.run=true;return;}
+  studio=new SmokeField($('#studioCanvas'),{
+    density:state.density,speed:state.speed,swirl:state.swirl,psize:state.psize,glow:state.glow,
+    color:state.color,device:state.device,fx:state.fx,emitterX:0.5,emitterY:0.9
+  });
+  studio.start();
+  setTimeout(()=>studio.resize(),60);
+  $('#studioCanvas').addEventListener('mousemove',e=>{
+    const r=$('#studioCanvas').getBoundingClientRect();
+    studio.mouse.vx=(e.clientX-r.left)-studio.mouse.x;studio.mouse.vy=(e.clientY-r.top)-studio.mouse.y;
+    studio.mouse.x=e.clientX-r.left;studio.mouse.y=e.clientY-r.top;studio.mouse.active=true;
+  });
+  $('#studioCanvas').addEventListener('mouseleave',()=>studio.mouse.active=false);
+}
+// device list
+(function(){
+  const dl=$('#deviceList');
+  DEVICES.forEach(d=>{
+    const el=document.createElement('div');el.className='device'+(d.id===state.device?' on':'');
+    el.innerHTML=`<span class="e">${d.e}</span>${d.n}<br><small style="opacity:.5">${d.sub}</small>`;
+    el.onclick=()=>{
+      state.device=d.id;$$('.device').forEach(x=>x.classList.remove('on'));el.classList.add('on');
+      $('#stageName').innerHTML=`${d.n} ${d.sub} <span>· untitled drift</span>`;
+      // device shifts feel
+      const presets={cig:[40,40,30],cigar:[55,25,40],vape:[70,55,60],neon:[60,70,80],wand:[50,80,90],dragon:[90,60,70],holo:[65,75,100]};
+      const p=presets[d.id]||[60,50,50];
+      setSlider('density',p[0]);setSlider('speed',p[1]);setSlider('swirl',p[2]);
+      toast(d.e,d.n+' '+d.sub+' equipped');
+    };
+    dl.appendChild(el);
+  });
+})();
+// sliders
+function setSlider(id,val){
+  const el=$('#'+id);if(!el)return;el.value=val;el.dispatchEvent(new Event('input'));
+}
+const sliderMap={density:'vDensity',speed:'vSpeed',swirl:'vSwirl',psize:'vSize',glow:'vGlow'};
+Object.keys(sliderMap).forEach(id=>{
+  const el=$('#'+id),lab=$('#'+sliderMap[id]);
+  const upd=()=>{
+    const v=+el.value; lab.textContent=v;
+    el.style.setProperty('--p',((v-el.min)/(el.max-el.min)*100)+'%');
+    const key={density:'density',speed:'speed',swirl:'swirl',psize:'psize',glow:'glow'}[id];
+    state[key]=v; if(studio)studio.opts[key]=v;
+  };
+  el.addEventListener('input',upd);upd();
+});
+// swatches
+(function(){
+  const sw=$('#swatches');
+  SMOKE_COLORS.forEach(s=>{
+    const b=document.createElement('button');b.className='sw'+(s.c===state.color?' on':'');
+    b.style.background=s.c;b.title=s.n;
+    b.onclick=()=>{state.color=s.c;$$('.sw').forEach(x=>x.classList.remove('on'));b.classList.add('on');if(studio)studio.setColor(s.c);};
+    sw.appendChild(b);
+  });
+})();
+// fx toggles
+(function(){
+  const ft=$('#fxToggles');
+  FX.forEach(f=>{
+    const c=document.createElement('button');c.className='chip'+(state.fx.has(f)?' on':'');
+    c.innerHTML=`<span class="d"></span>${f}`;
+    c.onclick=()=>{if(state.fx.has(f)){state.fx.delete(f);c.classList.remove('on');}else{state.fx.add(f);c.classList.add('on');}};
+    ft.appendChild(c);
+  });
+})();
+$('#resetBtn').onclick=()=>{setSlider('density',60);setSlider('speed',50);setSlider('swirl',45);setSlider('psize',50);setSlider('glow',40);toast('↺','Reset to default drift');};
+// AI generator
+const AI_TAGS=['red dragon smoke, neon sparks','calm violet fog','toxic green vortex','cyber blue mist, fast','golden ember storm','noir ghost coil'];
+(function(){const t=$('#aiTags');AI_TAGS.forEach(x=>{const s=document.createElement('span');s.textContent=x;s.onclick=()=>{$('#aiPrompt').value=x;runAI(x);};t.appendChild(s);});})();
+function runAI(prompt){
+  prompt=(prompt||$('#aiPrompt').value).toLowerCase();
+  if(!prompt.trim()){toast('🤖','Describe a vibe first');return;}
+  // crude keyword mapping → real settings
+  const colorMap={red:'#ff3b3b',blue:'#5bc8ff',cyan:'#5bc8ff',cyber:'#5bc8ff',green:'#8dff7a',toxic:'#8dff7a',violet:'#b388ff',purple:'#b388ff',gold:'#ffd166',golden:'#ffd166',rose:'#ff5d8f',pink:'#ff5d8f',ember:'#ff6b2c',orange:'#ff6b2c',ghost:'#dfe3ea',white:'#dfe3ea'};
+  let col=null;for(const k in colorMap)if(prompt.includes(k)){col=colorMap[k];break;}
+  if(col){state.color=col;$$('.sw').forEach(x=>x.classList.toggle('on',x.title&&SMOKE_COLORS.find(s=>s.c===col&&s.n===x.title)));if(studio)studio.setColor(col);}
+  if(/fast|storm|vortex|dragon/.test(prompt))setSlider('speed',85);
+  if(/calm|slow|ghost|fog/.test(prompt))setSlider('speed',28);
+  if(/swirl|vortex|coil|dragon/.test(prompt))setSlider('swirl',90);
+  if(/dense|thick|storm/.test(prompt))setSlider('density',95);
+  if(/spark|neon|ember/.test(prompt)){state.fx.add('Sparks');state.fx.add('Glow');$$('#fxToggles .chip').forEach(c=>{if(/Spark|Glow/.test(c.textContent))c.classList.add('on');});setSlider('glow',85);}
+  toast('🤖','Conjured: '+prompt.slice(0,32));
+}
+$('#aiGo').onclick=()=>runAI();
+$('#aiPrompt').addEventListener('keydown',e=>{if(e.key==='Enter')runAI();});
+// publish
+$('#publishBtn').onclick=()=>{
+  const post=makePostFromState();
+  feedData.fresh.unshift(post);feedData.trending.unshift(post);
+  toast('🚀','Published to the global feed');
+  prof.creations++;prof.xp+=40;updateProfile();
+  if(currentFeedTab!=='following'){renderFeed();}
+};
+function makePostFromState(){
+  return {id:'p'+Math.random().toString(36).slice(2,8),name:state.name||'You',tint:state.tint,
+    av:avatarLetter(state.name||'You'),style:DEVICES.find(d=>d.id===state.device)?.n+' Drift'||'Custom Drift',
+    color:state.color,density:state.density,speed:state.speed,swirl:state.swirl,psize:state.psize,glow:state.glow,
+    fx:new Set(state.fx),likes:0,liked:false,mine:true};
+}
+
+/* ============================================================
+   LIVE FEED  (each post = its own mini SmokeField)
+   ============================================================ */
+function randomPost(){
+  const dev=pick(DEVICES);
+  return {id:'p'+Math.random().toString(36).slice(2,8),name:pick(ADJ)+pick(NOUN),
+    tint:pick(TINTS),av:'',style:pick(STYLES),color:pick(SMOKE_COLORS).c,
+    density:rand(40,95)|0,speed:rand(25,90)|0,swirl:rand(20,95)|0,psize:rand(40,80)|0,glow:rand(20,90)|0,
+    fx:new Set([pick(FX),pick(FX)]),likes:Math.floor(rand(12,4200)),liked:false};
+}
+const feedData={trending:[],fresh:[],following:[]};
+for(let i=0;i<14;i++)feedData.trending.push(randomPost());
+for(let i=0;i<14;i++)feedData.fresh.push(randomPost());
+for(let i=0;i<6;i++)feedData.following.push(randomPost());
+feedData.trending.sort((a,b)=>b.likes-a.likes);
+let currentFeedTab='trending';
+const feedFields=[];
+function clearFeedFields(){feedFields.forEach(f=>f.destroy());feedFields.length=0;}
+function renderFeed(){
+  const grid=$('#feedGrid');clearFeedFields();grid.innerHTML='';
+  const list=feedData[currentFeedTab];
+  if(currentFeedTab==='following'&&!state.name){
+    grid.innerHTML=`<div style="columns:1;color:var(--silver);font-family:Inter;padding:40px 0">You're browsing as a guest. <a data-go="home" style="color:#fff;text-decoration:underline;cursor:pointer">Pick a name</a> to follow creators and fill this feed.</div>`;
+    return;
+  }
+  list.forEach(p=>{
+    const post=document.createElement('div');post.className='post';
+    post.innerHTML=`
+      <div class="canvas-holder"><canvas></canvas>
+        <div class="ov"><span></span><button class="remix">↻ Remix</button></div>
+      </div>
+      <div class="meta">
+        <div class="top">
+          <div class="av" style="background:${p.tint}">${p.av||avatarLetter(p.name)}</div>
+          <span class="name">${p.name}${p.mine?' <span style="color:var(--ember);font-size:10px">· you</span>':''}</span>
+          <span class="style">${p.style}</span>
+        </div>
+        <div class="react">
+          <button class="likeBtn${p.liked?' liked':''}"><span class="e">${p.liked?'🔥':'🤍'}</span><b>${fmt(p.likes)}</b></button>
+          <button><span class="e">💬</span>${Math.floor(p.likes/40)}</button>
+          <button><span class="e">↗</span>Share</button>
+        </div>
+      </div>`;
+    const cv=post.querySelector('canvas');
+    const h=Math.round(rand(180,300));
+    cv.style.height=h+'px';cv.style.width='100%';
+    grid.appendChild(post);
+    // build field once laid out
+    requestAnimationFrame(()=>{
+      const f=new SmokeField(cv,{density:Math.min(p.density,70),speed:p.speed,swirl:p.swirl,psize:p.psize*0.7,glow:p.glow,color:p.color,fx:p.fx,emitterX:0.5,emitterY:0.95});
+      f.resize();f.start();feedFields.push(f);
+    });
+    // interactions
+    const likeBtn=post.querySelector('.likeBtn');
+    likeBtn.onclick=()=>{p.liked=!p.liked;if(p.liked){p.likes++;prof.xp+=2;}else p.likes--;
+      likeBtn.classList.toggle('liked',p.liked);
+      likeBtn.querySelector('.e').textContent=p.liked?'🔥':'🤍';
+      likeBtn.querySelector('b').textContent=fmt(p.likes);updateProfile();};
+    post.querySelector('.remix').onclick=()=>{
+      state.color=p.color;setSlider('density',p.density);setSlider('speed',p.speed);
+      setSlider('swirl',p.swirl);setSlider('glow',p.glow);
+      $$('.sw').forEach(x=>x.classList.remove('on'));
+      if(studio)studio.setColor(p.color);
+      go('studio');ensureStudio();if(studio)Object.assign(studio.opts,{color:p.color,density:p.density,speed:p.speed,swirl:p.swirl,glow:p.glow});
+      toast('↻','Remixing '+p.name+"'s drift");
+    };
+  });
+}
+function fmt(n){return n>=1000?(n/1000).toFixed(1).replace('.0','')+'k':n;}
+$('#feedTabs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  $$('#feedTabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  currentFeedTab=b.dataset.tab;renderFeed();
+});
+// infinite scroll
+addEventListener('scroll',()=>{
+  if(!$('#page-feed').classList.contains('show'))return;
+  if(innerHeight+scrollY>=document.body.offsetHeight-600){
+    if(currentFeedTab==='following'&&!state.name)return;
+    for(let i=0;i<4;i++)feedData[currentFeedTab].push(randomPost());
+    appendFeed(4);
+  }
+});
+function appendFeed(n){
+  const grid=$('#feedGrid');const list=feedData[currentFeedTab];
+  const start=list.length-n;
+  for(let i=start;i<list.length;i++){const p=list[i];
+    const post=document.createElement('div');post.className='post';
+    post.innerHTML=`<div class="canvas-holder"><canvas></canvas><div class="ov"><span></span><button class="remix">↻ Remix</button></div></div>
+      <div class="meta"><div class="top"><div class="av" style="background:${p.tint}">${avatarLetter(p.name)}</div>
+      <span class="name">${p.name}</span><span class="style">${p.style}</span></div>
+      <div class="react"><button class="likeBtn"><span class="e">🤍</span><b>${fmt(p.likes)}</b></button>
+      <button><span class="e">💬</span>${Math.floor(p.likes/40)}</button><button><span class="e">↗</span>Share</button></div></div>`;
+    const cv=post.querySelector('canvas');cv.style.height=Math.round(rand(180,300))+'px';cv.style.width='100%';
+    grid.appendChild(post);
+    requestAnimationFrame(()=>{const f=new SmokeField(cv,{density:Math.min(p.density,70),speed:p.speed,swirl:p.swirl,psize:p.psize*0.7,glow:p.glow,color:p.color,fx:p.fx,emitterY:0.95});f.resize();f.start();feedFields.push(f);});
+    const lb=post.querySelector('.likeBtn');
+    lb.onclick=()=>{p.liked=!p.liked;p.likes+=p.liked?1:-1;lb.classList.toggle('liked',p.liked);lb.querySelector('.e').textContent=p.liked?'🔥':'🤍';lb.querySelector('b').textContent=fmt(p.likes);};
+    post.querySelector('.remix').onclick=()=>{go('studio');ensureStudio();if(studio)studio.setColor(p.color);toast('↻','Remixing '+p.name);};
+  }
+}
+renderFeed();
+
+/* ============================================================
+   BATTLES
+   ============================================================ */
+let battleFields=[],battleTimer=null,battleVotes=[50,50],battleData=null;
+function ensureBattles(){renderBattle();renderLeaderboard(currentLb);}
+function renderBattle(){
+  battleFields.forEach(f=>f.destroy());battleFields=[];
+  if(battleTimer)clearInterval(battleTimer);
+  const arena=$('#battleArena');
+  const A=randomPost(),B=randomPost();
+  battleData=[A,B];battleVotes=[rand(35,65)|0,0];battleVotes[1]=100-battleVotes[0];
+  let secs=42;
+  arena.innerHTML=`
+    <div class="fighter">
+      <div class="info"><div class="h">Left corner</div><div class="name">${A.name}</div></div>
+      <canvas></canvas>
+      <div class="votebtn"><button class="btn btn-ghost btn-sm" style="width:100%" data-vote="0">▲ Vote left</button></div>
+      <div class="votebar"><i id="vb0" style="width:${battleVotes[0]}%"></i></div>
+    </div>
+    <div class="vs"><div class="big">V<i>S</i></div><div class="timer" id="bTimer">0:${String(secs).padStart(2,'0')}</div></div>
+    <div class="fighter">
+      <div class="info" style="text-align:right"><div class="h">Right corner</div><div class="name">${B.name}</div></div>
+      <canvas></canvas>
+      <div class="votebtn"><button class="btn btn-ghost btn-sm" style="width:100%" data-vote="1">▲ Vote right</button></div>
+      <div class="votebar"><i id="vb1" style="width:${battleVotes[1]}%"></i></div>
+    </div>`;
+  const cvs=arena.querySelectorAll('canvas');
+  [A,B].forEach((p,i)=>{requestAnimationFrame(()=>{
+    const f=new SmokeField(cvs[i],{density:p.density,speed:p.speed,swirl:p.swirl,psize:p.psize*0.85,glow:p.glow,color:p.color,fx:p.fx,emitterY:0.92});
+    f.resize();f.start();battleFields.push(f);
+  });});
+  arena.querySelectorAll('[data-vote]').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.vote;battleVotes[i]=clamp(battleVotes[i]+rand(4,9),0,100);
+    const other=i?0:1;battleVotes[other]=100-battleVotes[i];
+    $('#vb0').style.width=battleVotes[0]+'%';$('#vb1').style.width=battleVotes[1]+'%';
+    prof.xp+=3;updateProfile();toast('🗳️','Vote counted for '+battleData[i].name);
+  });
+  // drifting votes + timer
+  battleTimer=setInterval(()=>{
+    secs--;if(secs<0){clearInterval(battleTimer);const w=battleVotes[0]>battleVotes[1]?A:B;
+      $('#bTimer').textContent='WIN';toast('🏆',w.name+' takes the round');setTimeout(renderBattle,2600);return;}
+    $('#bTimer').textContent='0:'+String(secs).padStart(2,'0');
+    const drift=rand(-2,2);battleVotes[0]=clamp(battleVotes[0]+drift,5,95);battleVotes[1]=100-battleVotes[0];
+    $('#vb0').style.width=battleVotes[0]+'%';$('#vb1').style.width=battleVotes[1]+'%';
+  },1000);
+}
+$('#newBattle').onclick=renderBattle;
+// leaderboard
+let currentLb='daily';
+const lbData={daily:[],weekly:[],alltime:[]};
+function genLb(seed){const arr=[];for(let i=0;i<8;i++)arr.push({name:pick(ADJ)+pick(NOUN),tint:pick(TINTS),style:pick(STYLES),pts:Math.floor(rand(2000,99000))});return arr.sort((a,b)=>b.pts-a.pts);}
+lbData.daily=genLb();lbData.weekly=genLb();lbData.alltime=genLb();
+function renderLeaderboard(which){
+  currentLb=which;const lb=$('#leaderboard');lb.innerHTML='';
+  lbData[which].forEach((u,i)=>{
+    const r=document.createElement('div');r.className='lrow'+(i<3?' top':'');
+    r.innerHTML=`<div class="rank">${i+1}</div>
+      <div class="who"><div class="av" style="width:34px;height:34px;border-radius:50%;background:${u.tint};display:grid;place-items:center;color:#000;font-weight:700">${avatarLetter(u.name)}</div>
+      <div><div class="name">${u.name}</div><div class="sub">${u.style}</div></div></div>
+      <div class="pts">${fmt(u.pts)} <span>XP</span></div>`;
+    lb.appendChild(r);
+  });
+}
+$('#lbTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  $$('#lbTabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderLeaderboard(b.dataset.lb);});
+
+/* ============================================================
+   ROOMS
+   ============================================================ */
+let roomCardFields=[],roomField=null,chatTimer=null;
+function showRoomList(){
+  $('#liveRoomWrap').style.display='none';$('#roomsListWrap').style.display='';
+  if(roomField){roomField.destroy();roomField=null;}
+  if(chatTimer){clearInterval(chatTimer);chatTimer=null;}
+  roomCardFields.forEach(f=>f.destroy());roomCardFields=[];
+  const grid=$('#roomsGrid');grid.innerHTML='';
+  ROOMS.forEach(r=>{
+    const el=document.createElement('div');el.className='room';
+    el.innerHTML=`<canvas></canvas><div class="shade"></div>
+      <div class="live"><span class="dot"></span>Live</div>
+      <div class="occ">${[0,1,2].map(i=>`<div class="a" style="background:${pick(TINTS)}">${pick(['M','K','N','A','R','S'])}</div>`).join('')}</div>
+      <div class="body"><h3>${r.n}</h3><p>${r.d}</p>
+      <button class="btn btn-ghost btn-sm enter">Enter room · ${r.occ} here</button></div>`;
+    grid.appendChild(el);
+    const cv=el.querySelector('canvas');
+    requestAnimationFrame(()=>{const f=new SmokeField(cv,{density:55,speed:35,swirl:70,psize:60,glow:35,color:r.c,fx:new Set(['Glow']),emitterY:1.05,ambient:false});f.resize();f.start();roomCardFields.push(f);});
+    el.querySelector('.enter').onclick=()=>enterRoom(r);
+  });
+}
+function enterRoom(r){
+  currentRoom=r;
+  $('#roomsListWrap').style.display='none';$('#liveRoomWrap').style.display='';
+  $('#liveRoomTitle').textContent=r.n;$('#roomOcc').textContent=r.occ+' here';
+  roomCardFields.forEach(f=>f.destroy());roomCardFields=[];
+  if(roomField)roomField.destroy();
+  const cv=$('#roomCanvas');
+  requestAnimationFrame(()=>{roomField=new SmokeField(cv,{density:75,speed:40,swirl:75,psize:75,glow:40,color:r.c,fx:new Set(['Glow','Embers']),emitterY:1.02});roomField.resize();roomField.start();
+    cv.onmousemove=e=>{const b=cv.getBoundingClientRect();roomField.mouse.x=e.clientX-b.left;roomField.mouse.y=e.clientY-b.top;roomField.mouse.active=true;};
+    cv.onmouseleave=()=>roomField.mouse.active=false;});
+  // chat
+  const msgs=$('#chatMsgs');msgs.innerHTML='';
+  addMsg('SmokeVerse','You entered '+r.n+'. Be cool to each other.',true);
+  for(let i=0;i<5;i++)addMsg(pick(CHAT_NAMES),pick(CHAT_LINES));
+  if(chatTimer)clearInterval(chatTimer);
+  chatTimer=setInterval(()=>{if(Math.random()<.7)addMsg(pick(CHAT_NAMES),pick(CHAT_LINES));},3400);
+  toast(r.n.includes('Dragon')?'🐉':'🚪','Entered '+r.n);
+}
+function addMsg(u,txt,sys){
+  const m=document.createElement('div');m.className='msg';
+  m.innerHTML=`<span class="u${sys?' sys':''}">${u}</span>${txt}`;
+  const box=$('#chatMsgs');box.appendChild(m);box.scrollTop=box.scrollHeight;
+}
+$('#leaveRoom').onclick=showRoomList;
+$('#chatSend').onclick=sendChat;
+$('#chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat();});
+function sendChat(){const v=$('#chatInput').value.trim();if(!v)return;addMsg(state.name||'You',v);$('#chatInput').value='';prof.xp+=1;updateProfile();}
+
+/* ============================================================
+   PROFILE / GAMIFICATION
+   ============================================================ */
+const RANKS=['Ash Initiate','Smolder','Ember Adept','Vapor Knight','Haze Master','Atmosphere Lord'];
+const prof={xp:1280,creations:7,battlesWon:3,followers:214,remixes:18};
+function rankFor(xp){return RANKS[clamp(Math.floor(xp/600),0,RANKS.length-1)];}
+function updateProfile(){
+  const rank=rankFor(prof.xp);const rankIdx=RANKS.indexOf(rank);
+  const into=prof.xp%600, next=600-into;
+  $('#profRank').textContent=rank+' · Rank '+(rankIdx+1);
+  $('#xpFill').style.width=(into/600*100)+'%';
+  $('#xpNow').textContent=prof.xp.toLocaleString()+' XP';
+  $('#xpNext').textContent=next+' to '+(RANKS[Math.min(rankIdx+1,RANKS.length-1)]);
+  renderStats();renderAch();
+}
+function renderStats(){
+  const s=$('#profStats');
+  const data=[['creations','Creations'],['battlesWon','Battles won'],['followers','Followers'],['remixes','Remixes']];
+  s.innerHTML=data.map(([k,l])=>`<div class="stat"><div class="n"><i>${fmt(prof[k])}</i></div><div class="k">${l}</div></div>`).join('');
+}
+const ACH=[
+  {e:'🌫️',t:'First Breath',d:'Publish your first drift',need:p=>p.creations>=1},
+  {e:'🔥',t:'Catching Heat',d:'Earn 100 reactions',need:p=>p.xp>=1300},
+  {e:'⚔️',t:'Duelist',d:'Win a smoke battle',need:p=>p.battlesWon>=1},
+  {e:'↻',t:'Remix Artist',d:'Remix 10 creations',need:p=>p.remixes>=10},
+  {e:'🐉',t:'Dragon Tamer',d:'Master the dragon pipe',need:p=>p.creations>=5},
+  {e:'👑',t:'Atmosphere',d:'Reach Haze Master rank',need:p=>p.xp>=2400},
+  {e:'💎',t:'Rare Particle',d:'Unlock a holographic effect',need:p=>p.creations>=10},
+  {e:'🌙',t:'Night Owl',d:'Join 3 live rooms',need:p=>false}
+];
+function renderAch(){
+  const g=$('#achGrid');
+  g.innerHTML=ACH.map(a=>{const got=a.need(prof);
+    return `<div class="ach${got?'':' locked'}"><div class="e">${a.e}</div><div class="t">${a.t}</div><div class="d">${a.d}</div></div>`;
+  }).join('');
+}
+updateProfile();
+
+/* ============================================================
+   SOUND (WebAudio ambient — no external files)
+   ============================================================ */
+let audioCtx=null,noiseNode=null,bassOsc=null,masterGain=null;
+function initAudio(){
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  masterGain=audioCtx.createGain();masterGain.gain.value=0;masterGain.connect(audioCtx.destination);
+  // rain-ish filtered noise
+  const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);
+  const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  noiseNode=audioCtx.createBufferSource();noiseNode.buffer=buf;noiseNode.loop=true;
+  const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;
+  const ng=audioCtx.createGain();ng.gain.value=0.06;
+  noiseNode.connect(lp);lp.connect(ng);ng.connect(masterGain);noiseNode.start();
+  // low bass drone
+  bassOsc=audioCtx.createOscillator();bassOsc.type='sine';bassOsc.frequency.value=55;
+  const bg=audioCtx.createGain();bg.gain.value=0.04;
+  const lfo=audioCtx.createOscillator();lfo.frequency.value=0.08;const lfog=audioCtx.createGain();lfog.gain.value=0.02;
+  lfo.connect(lfog);lfog.connect(bg.gain);
+  bassOsc.connect(bg);bg.connect(masterGain);bassOsc.start();lfo.start();
+}
+$('#soundFab').onclick=()=>{
+  if(!audioCtx)initAudio();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  state.sound=!state.sound;
+  $('#soundFab').classList.toggle('on',state.sound);
+  masterGain.gain.setTargetAtTime(state.sound?0.5:0,audioCtx.currentTime,0.4);
+  toast(state.sound?'🔊':'🔇',state.sound?'Ambient sound on':'Sound muted');
+};
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+let toastT=null;
+function toast(e,msg){
+  const w=$('#toasts');const t=document.createElement('div');t.className='toast';
+  t.innerHTML=`<span class="e">${e}</span>${msg}`;w.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .4s';setTimeout(()=>t.remove(),400);},2600);
+}
+
+/* pause offscreen fields when tab hidden handled in loop. */
+/* lazy-init studio so first paint is hero only */
+window.addEventListener('load',()=>{setTimeout(()=>{heroField.resize();ambient.resize();},120);});
+</script>
+</body>
+</html>
